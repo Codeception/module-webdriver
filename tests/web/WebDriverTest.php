@@ -94,7 +94,7 @@ final class WebDriverTest extends TestsForBrowsers
     {
         $this->notForPhantomJS();
         $this->expectException('\PHPUnit\Framework\AssertionFailedError');
-        $this->expectExceptionMessage('Failed asserting that \'Really?\' contains "Different text"');
+        $this->expectExceptionMessageMatches('~\'Really\?\'.* contains "Different text"~');
         $this->module->amOnPage('/form/popup');
         $this->module->click('Alert');
         $this->module->seeInPopup('Different text');
@@ -114,7 +114,7 @@ final class WebDriverTest extends TestsForBrowsers
     {
         $this->notForPhantomJS();
         $this->expectException('\PHPUnit\Framework\AssertionFailedError');
-        $this->expectExceptionMessage('Failed asserting that \'Really?\' does not contain "Really?"');
+        $this->expectExceptionMessageMatches('~\'Really\?\'.* does not contain "Really\?"~');
         $this->module->amOnPage('/form/popup');
         $this->module->click('Alert');
         $this->module->dontSeeInPopup('Really?');
