@@ -1355,6 +1355,7 @@ abstract class TestsForWeb extends Unit
     public function testSubmitFormWithCheckboxesWithoutValue()
     {
         $this->module->amOnPage('/form/checkbox_default_value');
+        data::clean(); // loading the page already stored an empty query
         $this->module->submitForm('form', ['checkbox1' => true]);
         $this->assertSame('on', data::get('query')['checkbox1']);
     }
