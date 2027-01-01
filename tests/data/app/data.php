@@ -6,7 +6,14 @@ class data
 
     public static function get($key)
     {
-        $data = self::load();
+        // The browser may still be submitting the form when a test reads the data, so wait for it briefly
+        for ($attempt = 0; $attempt < 50; $attempt++) {
+            $data = self::load();
+            if (array_key_exists($key, $data)) {
+                break;
+            }
+            usleep(100000);
+        }
         return $data[$key];
     }
 

@@ -1340,6 +1340,7 @@ abstract class TestsForWeb extends Unit
         $this->assertArrayHasKey('checkbox1', $form, 'Checkbox value not sent');
         $this->assertSame('testing', $form['checkbox1']);
 
+        data::clean(); // don't read the data of the previous submission
         $this->module->amOnPage('/form/example16');
         $this->module->submitForm('form', array(
             'checkbox1' => false
@@ -1373,6 +1374,7 @@ abstract class TestsForWeb extends Unit
             'Button values should not be set'
         );
 
+        data::clean(); // don't read the data of the previous submission
         $this->module->amOnPage('/form/form_with_buttons');
         $this->module->submitForm('form', array(
             'test' => 'value',
@@ -1385,6 +1387,7 @@ abstract class TestsForWeb extends Unit
         $this->assertArrayHasKey('button3', $form, 'Button value for button3 should be set');
         $this->assertSame($form['button3'], 'third', 'Button value for button3 should equal third');
 
+        data::clean(); // don't read the data of the previous submission
         $this->module->amOnPage('/form/form_with_buttons');
         $this->module->submitForm('form', array(
             'test' => 'value',
@@ -1511,6 +1514,7 @@ abstract class TestsForWeb extends Unit
         $this->assertArrayNotHasKey('second-field', $data);
         $this->assertSame('First', $data['first-field']);
 
+        data::clean(); // don't read the data of the previous submission
         $this->module->amOnPage('/form/submit_adjacentforms');
         $this->module->fillField('first-field', 'First');
         $this->module->fillField('second-field', 'Second');
