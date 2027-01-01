@@ -14,7 +14,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     
-    - run: docker run -d --net=host --shm-size=2g selenium/standalone-chrome:4.55.0-20261212
+    - run: docker run -d --name selenium --net=host --shm-size=2g selenium/standalone-chrome:4.55.0-20261212
 
     - name: Validate composer.json and composer.lock
       run: composer validate --strict
@@ -35,6 +35,15 @@ jobs:
     - name: Start dev server
       run: php -S 127.0.0.1:8000 -t tests/data/app >/dev/null 2>&1 &
       
+    - name: Wait for Selenium
+      run: |
+        for i in $(seq 1 60); do
+          curl -sf http://127.0.0.1:4444/status | grep -q '"ready": *true' && exit 0
+          sleep 1
+        done
+        docker logs selenium
+        exit 1
+
     - name: Tests
       run: php ./vendor/bin/codecept run --env headless
 
