@@ -547,8 +547,8 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->seeCheckboxIsChecked('#checkbox');
         $this->module->uncheckOption('#checkbox');
         $this->module->click('#submit');
-        ;
-        $this->module->see('0', '#notice');
+        // The click may return before the submitted form's page has loaded
+        $this->module->waitForText('0', 10, '#notice');
     }
 
     public function testCreateCeptScreenshotFail()
@@ -847,6 +847,8 @@ final class WebDriverTest extends TestsForBrowsers
     {
         $this->module->amOnPage('/form/anchor');
         $this->module->click('Hash Form');
+        // The click may return before the submitted form's page has loaded
+        $this->module->waitForJS('return location.hash === "#a";');
         $this->module->seeCurrentUrlEquals('/form/anchor#a');
     }
 
@@ -854,6 +856,8 @@ final class WebDriverTest extends TestsForBrowsers
     {
         $this->module->amOnPage('/form/anchor');
         $this->module->click('Hash Form Title');
+        // The click may return before the submitted form's page has loaded
+        $this->module->waitForJS('return location.hash === "#a";');
         $this->module->seeCurrentUrlEquals('/form/anchor#a');
     }
 
@@ -861,6 +865,8 @@ final class WebDriverTest extends TestsForBrowsers
     {
         $this->module->amOnPage('/form/anchor');
         $this->module->click('Hash Button Form');
+        // The click may return before the submitted form's page has loaded
+        $this->module->waitForJS('return location.hash === "#a";');
         $this->module->seeCurrentUrlEquals('/form/anchor#a');
     }
 
