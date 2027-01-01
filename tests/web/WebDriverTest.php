@@ -515,7 +515,7 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->amOnPage('/');
         $this->module->seeElement(WebDriverBy::linkText('Test'));
         $this->module->click(WebDriverBy::linkText('Test'));
-        $this->module->seeCurrentUrlEquals('/form/hidden');
+        $this->seeCurrentUrlEqualsAfterLoading('/form/hidden');
     }
 
     public function testSeeVisible()
@@ -833,7 +833,8 @@ final class WebDriverTest extends TestsForBrowsers
     {
         $this->module->amOnPage('/form/bug3865');
         $this->module->click('222');
-        $this->module->see('Welcome to test app');
+        // The click may return before the next page has loaded
+        $this->module->waitForText('Welcome to test app');
     }
 
     public function testClickHashButton()

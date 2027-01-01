@@ -8,6 +8,7 @@ use Codeception\Module\WebDriver;
 use Codeception\Test\Unit;
 use Codeception\Util\ActionSequence;
 use data;
+use PHPUnit\Framework\AssertionFailedError;
 
 /**
  * Author: davert
@@ -19,6 +20,38 @@ use data;
 abstract class TestsForWeb extends Unit
 {
     protected ?WebDriver $module = null;
+
+    /**
+     * click() and submitForm() can return before the next page has loaded, so retry the URL check for a few seconds
+     */
+    protected function seeCurrentUrlEqualsAfterLoading(string $uri): void
+    {
+        $this->retryAssertion(fn () => $this->module->seeCurrentUrlEquals($uri));
+    }
+
+    /**
+     * click() and submitForm() can return before the next page has loaded, so retry the URL check for a few seconds
+     */
+    protected function seeInCurrentUrlAfterLoading(string $uri): void
+    {
+        $this->retryAssertion(fn () => $this->module->seeInCurrentUrl($uri));
+    }
+
+    private function retryAssertion(callable $assertion): void
+    {
+        $attempts = 0;
+        while (true) {
+            try {
+                $assertion();
+                return;
+            } catch (AssertionFailedError $failure) {
+                if (++$attempts === 50) {
+                    throw $failure;
+                }
+                usleep(100000);
+            }
+        }
+    }
 
     public function testAmOnPage()
     {
@@ -190,15 +223,15 @@ abstract class TestsForWeb extends Unit
     {
         $this->module->amOnPage('/');
         $this->module->click('More info');
-        $this->module->seeInCurrentUrl('/info');
+        $this->seeInCurrentUrlAfterLoading('/info');
 
         $this->module->amOnPage('/');
         $this->module->click('#link');
-        $this->module->seeInCurrentUrl('/info');
+        $this->seeInCurrentUrlAfterLoading('/info');
 
         $this->module->amOnPage('/');
         $this->module->click("descendant-or-self::a[@id = 'link']");
-        $this->module->seeInCurrentUrl('/info');
+        $this->seeInCurrentUrlAfterLoading('/info');
     }
 
     public function testClickByName()
@@ -213,18 +246,18 @@ abstract class TestsForWeb extends Unit
     {
         $this->module->amOnPage('/');
         $this->module->click("Link Title");
-        $this->module->seeInCurrentUrl('/info');
+        $this->seeInCurrentUrlAfterLoading('/info');
     }
 
     public function testClickOnContext()
     {
         $this->module->amOnPage('/');
         $this->module->click('More info', 'p');
-        $this->module->seeInCurrentUrl('/info');
+        $this->seeInCurrentUrlAfterLoading('/info');
 
         $this->module->amOnPage('/');
         $this->module->click('More info', 'body>p');
-        $this->module->seeInCurrentUrl('/info');
+        $this->seeInCurrentUrlAfterLoading('/info');
     }
 
     public function testCheckboxByCss()
@@ -764,20 +797,20 @@ abstract class TestsForWeb extends Unit
     {
         $this->module->amOnPage('/');
         $this->module->click('Test Link');
-        $this->module->seeInCurrentUrl('/form/file');
+        $this->seeInCurrentUrlAfterLoading('/form/file');
         $this->module->amOnPage('/');
         $this->module->click('Test');
-        $this->module->seeInCurrentUrl('/form/hidden');
+        $this->seeInCurrentUrlAfterLoading('/form/hidden');
     }
 
     public function testLinksWithDifferentContext()
     {
         $this->module->amOnPage('/');
         $this->module->click('Test', '#area1');
-        $this->module->seeInCurrentUrl('/form/file');
+        $this->seeInCurrentUrlAfterLoading('/form/file');
         $this->module->amOnPage('/');
         $this->module->click('Test', '#area2');
-        $this->module->seeInCurrentUrl('/form/hidden');
+        $this->seeInCurrentUrlAfterLoading('/form/hidden');
     }
 
     public function testSeeElementOnPage()
@@ -945,7 +978,7 @@ abstract class TestsForWeb extends Unit
         $this->module->amOnPage('/');
         $this->module->seeElement(['link' => 'Test']);
         $this->module->click(['link' => 'Test']);
-        $this->module->seeCurrentUrlEquals('/form/hidden');
+        $this->seeCurrentUrlEqualsAfterLoading('/form/hidden');
     }
 
     public function testFailStrictLocators()
@@ -1009,7 +1042,7 @@ abstract class TestsForWeb extends Unit
         $this->module->fillField('username', 'John');
         $this->module->fillField('password', '1234');
         $this->module->click('Login');
-        $this->module->seeCurrentUrlEquals('/form/example5?username=John&password=1234');
+        $this->seeCurrentUrlEqualsAfterLoading('/form/example5?username=John&password=1234');
     }
 
     /**
@@ -1019,7 +1052,7 @@ abstract class TestsForWeb extends Unit
     {
         $this->module->amOnPage('/form/example5');
         $this->module->submitForm('form', ['username' => 'John', 'password' => '1234']);
-        $this->module->seeCurrentUrlEquals('/form/example5?username=John&password=1234');
+        $this->seeCurrentUrlEqualsAfterLoading('/form/example5?username=John&password=1234');
     }
 
     public function testExample5WithParams()
@@ -1028,7 +1061,7 @@ abstract class TestsForWeb extends Unit
         $this->module->fillField('username', 'John');
         $this->module->fillField('password', '1234');
         $this->module->click('Login');
-        $this->module->seeCurrentUrlEquals('/form/example5?username=John&password=1234');
+        $this->seeCurrentUrlEqualsAfterLoading('/form/example5?username=John&password=1234');
     }
 
     /**
@@ -1038,7 +1071,7 @@ abstract class TestsForWeb extends Unit
     {
         $this->module->amOnPage('/form/example5?a=b');
         $this->module->submitForm('form', ['username' => 'John', 'password' => '1234']);
-        $this->module->seeCurrentUrlEquals('/form/example5?username=John&password=1234');
+        $this->seeCurrentUrlEqualsAfterLoading('/form/example5?username=John&password=1234');
     }
 
     /**
@@ -1228,7 +1261,7 @@ abstract class TestsForWeb extends Unit
     {
         $this->module->amOnPage('/form/example7');
         $this->module->click("Buy Chocolate Bar");
-        $this->module->seeCurrentUrlEquals('/');
+        $this->seeCurrentUrlEqualsAfterLoading('/');
     }
 
     /**
@@ -1304,7 +1337,7 @@ abstract class TestsForWeb extends Unit
     {
         $this->module->amOnPage('/form/');
         $this->module->click('Doc-Relative Link');
-        $this->module->seeCurrentUrlEquals('/form/example11');
+        $this->seeCurrentUrlEqualsAfterLoading('/form/example11');
     }
 
     /**
@@ -1623,7 +1656,7 @@ abstract class TestsForWeb extends Unit
     {
         $this->module->amOnPage('/info');
         $this->module->click('Franšízy - pobočky');
-        $this->module->seeCurrentUrlEquals('/');
+        $this->seeCurrentUrlEqualsAfterLoading('/');
     }
 
     /**
@@ -1641,7 +1674,7 @@ abstract class TestsForWeb extends Unit
     {
         $this->module->amOnPage('/info');
         $this->module->click('Link 3');
-        $this->module->seeCurrentUrlEquals('/cookies');
+        $this->seeCurrentUrlEqualsAfterLoading('/cookies');
     }
 
     public function testSelectOptionValueSelector()
@@ -1668,28 +1701,28 @@ abstract class TestsForWeb extends Unit
     {
         $this->module->amOnPage('/form/button_in_link');
         $this->module->click('More Info');
-        $this->module->seeCurrentUrlEquals('/info');
+        $this->seeCurrentUrlEqualsAfterLoading('/info');
     }
 
     public function testClickButtonInLinkAndSpan()
     {
         $this->module->amOnPage('/form/button_in_link');
         $this->module->click('Span Info');
-        $this->module->seeCurrentUrlEquals('/info');
+        $this->seeCurrentUrlEqualsAfterLoading('/info');
     }
 
     public function testClickButtonInLinkUsingCssLocator()
     {
         $this->module->amOnPage('/form/button_in_link');
         $this->module->click(['css' => 'input[value="More Info"]']);
-        $this->module->seeCurrentUrlEquals('/info');
+        $this->seeCurrentUrlEqualsAfterLoading('/info');
     }
 
     public function testClickButtonInLinkAndSpanUsingCssLocator()
     {
         $this->module->amOnPage('/form/button_in_link');
         $this->module->click(['css' => 'input[value="Span Info"]']);
-        $this->module->seeCurrentUrlEquals('/info');
+        $this->seeCurrentUrlEqualsAfterLoading('/info');
     }
 
     public function testClickHashLink()
@@ -1717,21 +1750,21 @@ abstract class TestsForWeb extends Unit
     {
         $this->module->amOnPage('/basehref');
         $this->module->click('Relative Link');
-        $this->module->seeCurrentUrlEquals('/form/example7');
+        $this->seeCurrentUrlEqualsAfterLoading('/form/example7');
     }
 
     public function testSubmittingRelativeFormHonoursBaseHref()
     {
         $this->module->amOnPage('/basehref');
         $this->module->click('Relative Form');
-        $this->module->seeCurrentUrlEquals('/form/example5');
+        $this->seeCurrentUrlEqualsAfterLoading('/form/example5');
     }
 
     public function testClickingRelativeLinkInContextHonoursBaseHref()
     {
         $this->module->amOnPage('/basehref');
         $this->module->click('Relative Link', 'p');
-        $this->module->seeCurrentUrlEquals('/form/example7');
+        $this->seeCurrentUrlEqualsAfterLoading('/form/example7');
     }
 
     public function testSubmittingRelativeForminContextHonoursBaseHref()
@@ -1739,7 +1772,7 @@ abstract class TestsForWeb extends Unit
         $this->module->amOnPage('/basehref');
         $this->module->fillField('rus', 'test value');
         $this->module->click('Relative Form', '#button-container');
-        $this->module->seeCurrentUrlEquals('/form/example5');
+        $this->seeCurrentUrlEqualsAfterLoading('/form/example5');
     }
 
     public function testClickingFormButtonInContextSubmitsOutOfContextFormElements()
