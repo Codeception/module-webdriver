@@ -48,6 +48,10 @@ class data
 
     protected static function save($data)
     {
-        file_put_contents(__DIR__ . self::$filename, serialize($data));
+        // Write to a temporary file and rename it, so that get() never reads a half-written file
+        $file = __DIR__ . self::$filename;
+        $temporaryFile = $file . '.' . getmypid();
+        file_put_contents($temporaryFile, serialize($data));
+        rename($temporaryFile, $file);
     }
 }
