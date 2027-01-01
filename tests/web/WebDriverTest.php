@@ -795,7 +795,8 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->amOnPage('/form/example18');
         $this->module->scrollTo('#clickme');
         $this->module->click('Submit');
-        $this->module->see('Welcome to test app!');
+        // The click may return before the submitted form's page has loaded
+        $this->module->waitForText('Welcome to test app!');
     }
 
     /**
