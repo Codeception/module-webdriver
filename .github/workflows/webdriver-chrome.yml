@@ -14,7 +14,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     
-    - run: docker run -d --name selenium --net=host --shm-size=2g selenium/standalone-chrome:4.55.0-20261212
+    - run: docker run -d --name selenium --net=host --shm-size=2g -e SE_NODE_MAX_SESSIONS=5 -e SE_NODE_OVERRIDE_MAX_SESSIONS=true selenium/standalone-chrome:4.55.0-20261212
 
     - name: Validate composer.json and composer.lock
       run: composer validate --strict
