@@ -3655,31 +3655,67 @@ class WebDriver extends CodeceptionModule implements
      *
      * In 3rd argument you can set number a seconds to wait for element to appear
      *
+     * `performOn` can be nested: the element is searched inside the context of the outer `performOn`,
+     * which is restored afterwards.
+     *
      * @param string|array|WebDriverBy $element
      * @param callable|array|\Codeception\Util\ActionSequence $actions
      */
     public function performOn($element, $actions, int $timeout = 10): void
     {
-        $this->waitForElement($element, $timeout);
-        $this->setBaseElement($element);
-        $this->debugSection('InnerText', $this->getBaseElement()->getText());
+        $this->performWithBaseElement($this->waitForElementInBaseElement($element, $timeout), $actions);
+    }
 
-        if (is_callable($actions)) {
-            $actions($this);
-            $this->setBaseElement();
-            return;
+    /**
+     * Waits for an element inside the base element (`waitForElement` searches the whole page) and returns it.
+     *
+     * @param string|array|WebDriverBy $element
+     */
+    protected function waitForElementInBaseElement($element, int $timeout): WebDriverElement
+    {
+        $baseElement = $this->getBaseElement();
+        return $this->webDriver->wait($timeout)->until(
+            fn() => $this->match($baseElement, $element)[0] ?? false,
+            sprintf(
+                'Element %s was not found within %d seconds',
+                Locator::humanReadableString($element),
+                $timeout
+            )
+        );
+    }
+
+    /**
+     * Runs actions with the given base element and restores the previous base element afterwards.
+     *
+     * @param callable|array|\Codeception\Util\ActionSequence $actions
+     */
+    protected function performWithBaseElement(WebDriverSearchContext $baseElement, $actions): void
+    {
+        if (!is_callable($actions)) {
+            if (is_array($actions)) {
+                $actions = ActionSequence::build()->fromArray($actions);
+            }
+
+            if (!$actions instanceof ActionSequence) {
+                throw new InvalidArgumentException(
+                    "2nd parameter, actions should be callback, ActionSequence or array"
+                );
+            }
         }
 
-        if (is_array($actions)) {
-            $actions = ActionSequence::build()->fromArray($actions);
+        // Actions may restart the session: then the page of the new session must be restored
+        $previousBaseElement = $this->baseElement === $this->webDriver ? null : $this->baseElement;
+        $this->baseElement = $baseElement;
+        try {
+            $this->debugSection('InnerText', $this->getVisibleText());
+            if (is_callable($actions)) {
+                $actions($this);
+            } else {
+                $actions->run($this);
+            }
+        } finally {
+            $this->baseElement = $previousBaseElement ?? $this->webDriver;
         }
-
-        if (!$actions instanceof ActionSequence) {
-            throw new InvalidArgumentException("2nd parameter, actions should be callback, ActionSequence or array");
-        }
-
-        $actions->run($this);
-        $this->setBaseElement();
     }
 
     /**

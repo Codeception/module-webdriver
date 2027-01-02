@@ -1059,6 +1059,38 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->performOn('#area1', ['click' => ['Test', '#area2']]);
     }
 
+    public function testPerformOnNested()
+    {
+        $this->module->amOnPage('/');
+        $this->module->performOn('#area1', function (WebDriver $I) {
+            // The first link of the page is "More info", outside of #area1
+            $I->performOn('a', ['see' => 'Test Link']);
+            // The context of the outer performOn() is restored
+            $I->dontSee('Document-Relative Link');
+        });
+        $this->module->see('Document-Relative Link');
+    }
+
+    public function testPerformOnTimeout()
+    {
+        $this->expectException(\Facebook\WebDriver\Exception\TimeoutException::class);
+        $this->expectExceptionMessage("Element '#missing' was not found within 1 seconds");
+        $this->module->amOnPage('/');
+        $this->module->performOn('#missing', ['see' => 'Test'], 1);
+    }
+
+    public function testPerformOnRestoresContextOnFailure()
+    {
+        $this->module->amOnPage('/');
+        try {
+            $this->module->performOn('#area1', ['see' => 'Document-Relative Link']);
+            $this->fail('performOn() should have failed');
+        } catch (\PHPUnit\Framework\AssertionFailedError $e) {
+            $this->assertStringContainsString('Document-Relative Link', $e->getMessage());
+        }
+        $this->module->see('Document-Relative Link');
+    }
+
     public function testSwitchToIframe()
     {
         $this->module->amOnPage('iframe');
