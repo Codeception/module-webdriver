@@ -39,11 +39,14 @@ use Facebook\WebDriver\Exception\Internal\UnexpectedResponseException;
 use Facebook\WebDriver\Exception\InvalidElementStateException;
 use Facebook\WebDriver\Exception\InvalidSelectorException;
 use Facebook\WebDriver\Exception\NoSuchElementException;
+use Facebook\WebDriver\Exception\NoSuchShadowRootException;
 use Facebook\WebDriver\Exception\PhpWebDriverExceptionInterface;
+use Facebook\WebDriver\Exception\StaleElementReferenceException;
 use Facebook\WebDriver\Interactions\WebDriverActions;
 use Facebook\WebDriver\Remote\LocalFileDetector;
 use Facebook\WebDriver\Remote\RemoteWebDriver;
 use Facebook\WebDriver\Remote\RemoteWebElement;
+use Facebook\WebDriver\Remote\ShadowRoot;
 use Facebook\WebDriver\Remote\UselessFileDetector;
 use Facebook\WebDriver\Remote\WebDriverCapabilityType;
 use Facebook\WebDriver\WebDriver as WebDriverInterface;
@@ -372,6 +375,13 @@ use PHPUnit\Framework\SelfDescribing;
  * until it finally tries to find the form by XPath).
  * If speed is a concern, it's recommended you stick with explicitly specifying the locator type via the array syntax.
  *
+ * ### Shadow DOM
+ *
+ * Elements inside a shadow root can't be found from the page.
+ * Use `performOnShadowRoot` to run actions inside the shadow root of an element.
+ * Browsers don't support XPath inside shadow roots: use CSS selectors there,
+ * or `performOn` with an element inside the shadow root, where all locators work.
+ *
  * ### Get Scenario Metadata
  *
  * You can inject `\Codeception\Scenario` into your test to get information about the current configuration:
@@ -471,6 +481,11 @@ class WebDriver extends CodeceptionModule implements
     public ?RemoteWebDriver $webDriver = null;
 
     protected ?WebDriverSearchContext $baseElement = null;
+
+    /**
+     * The element whose shadow root is the base element (see `performOnShadowRoot`), null for closed shadow roots
+     */
+    protected ?WebDriverElement $shadowHost = null;
 
     public function _requires(): array
     {
@@ -1206,7 +1221,8 @@ class WebDriver extends CodeceptionModule implements
         $el = $this->_findClickable($page, $link);
         if ($el === null) { // check one more time if this was a CSS selector we didn't match
             try {
-                $els = $this->match($page, $link);
+                // Texts like "2" are valid XPath but no CSS: don't reject them as XPath inside a shadow root
+                $els = $this->match($page, $link, !$page instanceof ShadowRoot);
             } catch (MalformedLocatorException $exception) {
                 throw new ElementNotFound(
                     "name={$link}",
@@ -1257,6 +1273,16 @@ class WebDriver extends CodeceptionModule implements
             return $this->matchFirstOrFail($page, $link);
         }
 
+        if ($page instanceof ShadowRoot) {
+            // Browsers don't support XPath inside shadow roots: only links can be found by their text there
+            $els = $page->findElements(WebDriverBy::linkText(trim((string) $link)));
+            if ($els === []) {
+                $els = $page->findElements(WebDriverBy::partialLinkText(trim((string) $link)));
+            }
+
+            return $els === [] ? null : reset($els);
+        }
+
         $locator = self::xPathLiteral(trim((string) $link));
 
         // narrow
@@ -1305,6 +1331,23 @@ class WebDriver extends CodeceptionModule implements
 
             if (empty($fields)) {
                 throw new ElementNotFound($selector);
+            }
+
+            return $fields;
+        }
+
+        if ($this->getBaseElement() instanceof ShadowRoot) {
+            // Browsers don't support XPath inside shadow roots: fields can't be found by their label there
+            $name = self::cssStringLiteral(trim((string) $selector));
+            $fields = $this->getBaseElement()->findElements(
+                WebDriverBy::cssSelector("input[name={$name}], textarea[name={$name}], select[name={$name}]")
+            );
+            if ($fields === []) {
+                $fields = $this->match($this->getBaseElement(), $selector, false);
+            }
+
+            if ($fields === []) {
+                throw new ElementNotFound($selector, "Field by name or CSS inside the shadow root");
             }
 
             return $fields;
@@ -1831,6 +1874,25 @@ class WebDriver extends CodeceptionModule implements
             return $this->matchFirstOrFail($this->getBaseElement(), $radioOrCheckbox);
         }
 
+        if ($context instanceof ShadowRoot) {
+            // Browsers don't support XPath inside shadow roots: checkboxes can't be found by their label there
+            $literal = self::cssStringLiteral((string) $radioOrCheckbox);
+            $attributes = $byValue ? ['name', 'value'] : ['name'];
+            $selectors = [];
+            foreach ($attributes as $attribute) {
+                $selectors[] = "input[type=checkbox][{$attribute}={$literal}]";
+                $selectors[] = "input[type=radio][{$attribute}={$literal}]";
+            }
+
+            $els = $context->findElements(WebDriverBy::cssSelector(implode(', ', $selectors)));
+            if ($els === []) {
+                // Values like "1" are valid XPath but no CSS: don't reject them as XPath
+                $els = $this->match($context, $radioOrCheckbox, !$byValue);
+            }
+
+            return $els === [] ? null : reset($els);
+        }
+
         $locator = self::xPathLiteral($radioOrCheckbox);
         if ($context instanceof WebDriverElement && $context->getTagName() === 'input') {
             $contextType = $context->getAttribute('type');
@@ -1850,13 +1912,13 @@ class WebDriver extends CodeceptionModule implements
             }
         } else {
             $xpath = Locator::combine(
-                "//input[@type = 'checkbox' or @type = 'radio'][(@id = //label[contains(normalize-space(string(.)), {$locator})]/@for) or @placeholder = {$locator} or @name = {$locator}]",
-                "//label[contains(normalize-space(string(.)), {$locator})]//input[@type = 'radio' or @type = 'checkbox']"
+                ".//input[@type = 'checkbox' or @type = 'radio'][(@id = //label[contains(normalize-space(string(.)), {$locator})]/@for) or @placeholder = {$locator} or @name = {$locator}]",
+                ".//label[contains(normalize-space(string(.)), {$locator})]//input[@type = 'radio' or @type = 'checkbox']"
             );
             if ($byValue) {
                 $xpath = Locator::combine(
                     $xpath,
-                    sprintf("//input[@type = 'checkbox' or @type = 'radio'][@value = %s]", $locator)
+                    sprintf(".//input[@type = 'checkbox' or @type = 'radio'][@value = %s]", $locator)
                 );
             }
         }
@@ -1885,7 +1947,7 @@ class WebDriver extends CodeceptionModule implements
      */
     protected function matchCheckables($selector): array
     {
-        $els = $this->match($this->webDriver, $selector);
+        $els = $this->match($this->getBaseElement(), $selector);
         if ($els === []) {
             throw new ElementNotFound($selector, "Element containing radio by CSS or XPath");
         }
@@ -1895,7 +1957,7 @@ class WebDriver extends CodeceptionModule implements
 
     public function checkOption($option): void
     {
-        $field = $this->findCheckable($this->webDriver, $option);
+        $field = $this->findCheckable($this->getBaseElement(), $option);
         if (!$field) {
             throw new ElementNotFound($option, "Checkbox or Radio by Label or CSS or XPath");
         }
@@ -2005,6 +2067,19 @@ class WebDriver extends CodeceptionModule implements
      */
     protected function getVisibleText(): ?string
     {
+        if ($this->getBaseElement() instanceof ShadowRoot) {
+            if (!$this->shadowHost) {
+                throw new ModuleException(
+                    $this,
+                    'The text of a closed shadow root is unknown: browsers exclude it from the text of its host. '
+                    . 'Pass a selector to check the text of an element inside the shadow root.'
+                );
+            }
+
+            // A shadow root has no text of its own: its host renders the content of the shadow root
+            return $this->shadowHost->getText();
+        }
+
         if ($this->getBaseElement() instanceof RemoteWebElement) {
             return $this->getBaseElement()->getText();
         }
@@ -3055,6 +3130,46 @@ class WebDriver extends CodeceptionModule implements
     }
 
     /**
+     * Browsers don't support XPath and tag names inside shadow roots.
+     * Tag names are converted to CSS, XPath is rejected with a helpful message.
+     */
+    protected function getLocatorForContext(WebDriverSearchContext $context, WebDriverBy $locator): WebDriverBy
+    {
+        if (!$context instanceof ShadowRoot) {
+            return $locator;
+        }
+
+        return match ($locator->getMechanism()) {
+            'tag name' => WebDriverBy::cssSelector($locator->getValue()),
+            'xpath' => throw $this->createShadowRootXPathException($locator->getValue()),
+            default => $locator,
+        };
+    }
+
+    /**
+     * Quotes a string for CSS attribute selectors, e.g. `input[name="..."]`
+     */
+    private static function cssStringLiteral(string $value): string
+    {
+        // CSS reads hex escapes like "\9 " (a tab) back exactly, unlike JSON escapes like "\t"
+        $escaped = preg_replace_callback(
+            '/[^a-z0-9 _-]/iu',
+            static fn(array $matches): string => sprintf('\\%X ', mb_ord($matches[0], 'UTF-8')),
+            $value
+        );
+
+        return '"' . $escaped . '"';
+    }
+
+    private function createShadowRootXPathException(string $xpath): InvalidArgumentException
+    {
+        return new InvalidArgumentException(
+            "XPath is not supported inside a shadow root: {$xpath}. "
+            . 'Use a CSS selector, or performOn() with an element inside the shadow root.'
+        );
+    }
+
+    /**
      * @param string|array|WebDriverBy $selector
      * @return WebDriverElement[]
      */
@@ -3062,7 +3177,7 @@ class WebDriver extends CodeceptionModule implements
     {
         if (is_array($selector)) {
             try {
-                return $page->findElements($this->getStrictLocator($selector));
+                return $page->findElements($this->getLocatorForContext($page, $this->getStrictLocator($selector)));
             } catch (InvalidSelectorException $exception) {
                 throw new MalformedLocatorException(key($selector) . ' => ' . reset($selector), "Strict locator");
             } catch (InvalidElementStateException $exception) {
@@ -3077,7 +3192,7 @@ class WebDriver extends CodeceptionModule implements
 
         if ($selector instanceof WebDriverBy) {
             try {
-                return $page->findElements($selector);
+                return $page->findElements($this->getLocatorForContext($page, $selector));
             } catch (InvalidSelectorException $exception) {
                 throw new MalformedLocatorException(
                     sprintf(
@@ -3114,7 +3229,14 @@ class WebDriver extends CodeceptionModule implements
 
             if (empty($nodes) && Locator::isXPath($selector)) {
                 $isValidLocator = true;
-                $nodes = $page->findElements(WebDriverBy::xpath($selector));
+                if ($page instanceof ShadowRoot) {
+                    // Selectors like "button" are valid CSS and XPath: only reject pure XPath
+                    if (!Locator::isCSS($selector) && $throwMalformed) {
+                        throw $this->createShadowRootXPathException($selector);
+                    }
+                } else {
+                    $nodes = $page->findElements(WebDriverBy::xpath($selector));
+                }
             }
         } catch (InvalidSelectorException $exception) {
             throw new MalformedLocatorException($selector);
@@ -3655,31 +3777,144 @@ class WebDriver extends CodeceptionModule implements
      *
      * In 3rd argument you can set number a seconds to wait for element to appear
      *
+     * `performOn` can be nested: the element is searched inside the context of the outer `performOn`,
+     * which is restored afterwards.
+     *
      * @param string|array|WebDriverBy $element
      * @param callable|array|\Codeception\Util\ActionSequence $actions
      */
     public function performOn($element, $actions, int $timeout = 10): void
     {
-        $this->waitForElement($element, $timeout);
-        $this->setBaseElement($element);
-        $this->debugSection('InnerText', $this->getBaseElement()->getText());
+        $baseElement = $this->waitForElementInBaseElement($element, $timeout);
+        $this->debugSection('InnerText', $baseElement->getText());
+        $this->performWithBaseElement($baseElement, $actions);
+    }
 
-        if (is_callable($actions)) {
-            $actions($this);
-            $this->setBaseElement();
-            return;
+    /**
+     * Waits for an element with a shadow root and runs a sequence of actions inside its shadow root.
+     * Actions can be defined like in `performOn`.
+     *
+     * ```php
+     * <?php
+     * $I->performOnShadowRoot('user-dialog', function (WebDriver $I) {
+     *     $I->see('Edit profile');
+     *     $I->seeElement('#avatar');
+     *     $I->click('#close');
+     * });
+     * ```
+     *
+     * Browsers support only CSS selectors, IDs, class names, names and link texts inside a shadow root, but no XPath.
+     * Therefore, buttons, fields and checkboxes can't be found by their text or label on the shadow root itself.
+     * Links can still be found by their text.
+     * Use `performOn` with an element inside the shadow root instead: all locators work inside it.
+     *
+     * ```php
+     * <?php
+     * $I->performOnShadowRoot('user-dialog', function (WebDriver $I) {
+     *     $I->performOn('form', function (WebDriver $I) {
+     *         $I->fillField('Name', 'Davert');
+     *         $I->click('Save');
+     *     });
+     * });
+     * ```
+     *
+     * `see` and `dontSee` check the text of the element with the shadow root, including its slotted content.
+     * Browsers don't expose the text of closed shadow roots: pass a selector to `see` and `dontSee` for them.
+     * Nested shadow roots can be reached by nesting `performOnShadowRoot`.
+     * Methods that check the page source, like `seeInPageSource`, don't include the content of shadow roots.
+     *
+     * @param string|array|WebDriverBy $element The element with the shadow root
+     * @param callable|array|\Codeception\Util\ActionSequence $actions
+     */
+    public function performOnShadowRoot($element, $actions, int $timeout = 10): void
+    {
+        $baseElement = $this->getBaseElement();
+        // Custom elements may attach their shadow root after they were added to the page
+        [$host, $shadowRoot] = $this->webDriver->wait($timeout)->until(
+            function () use ($baseElement, $element) {
+                $host = $this->match($baseElement, $element)[0] ?? null;
+                if (!$host instanceof RemoteWebElement) {
+                    return false;
+                }
+
+                try {
+                    return [$host, $host->getShadowRoot()];
+                } catch (NoSuchShadowRootException | StaleElementReferenceException $e) {
+                    // Not attached yet, or the host was replaced while rendering: try again
+                    return false;
+                }
+            },
+            sprintf(
+                'Element %s with a shadow root was not found within %d seconds',
+                Locator::humanReadableString($element),
+                $timeout
+            )
+        );
+
+        // Browsers exclude the content of closed shadow roots from the text of the host
+        $isClosed = $this->webDriver->executeScript('return arguments[0].shadowRoot === null;', [$host]);
+        if (!$isClosed) {
+            $this->debugSection('InnerText', $host->getText());
         }
 
-        if (is_array($actions)) {
-            $actions = ActionSequence::build()->fromArray($actions);
+        $this->performWithBaseElement($shadowRoot, $actions, $isClosed ? null : $host);
+    }
+
+    /**
+     * Waits for an element inside the base element (`waitForElement` searches the whole page) and returns it.
+     *
+     * @param string|array|WebDriverBy $element
+     */
+    protected function waitForElementInBaseElement($element, int $timeout): WebDriverElement
+    {
+        $baseElement = $this->getBaseElement();
+        return $this->webDriver->wait($timeout)->until(
+            fn() => $this->match($baseElement, $element)[0] ?? false,
+            sprintf(
+                'Element %s was not found within %d seconds',
+                Locator::humanReadableString($element),
+                $timeout
+            )
+        );
+    }
+
+    /**
+     * Runs actions with the given base element and restores the previous base element afterwards.
+     *
+     * @param callable|array|\Codeception\Util\ActionSequence $actions
+     */
+    protected function performWithBaseElement(
+        WebDriverSearchContext $baseElement,
+        $actions,
+        ?WebDriverElement $shadowHost = null
+    ): void {
+        if (!is_callable($actions)) {
+            if (is_array($actions)) {
+                $actions = ActionSequence::build()->fromArray($actions);
+            }
+
+            if (!$actions instanceof ActionSequence) {
+                throw new InvalidArgumentException(
+                    "2nd parameter, actions should be callback, ActionSequence or array"
+                );
+            }
         }
 
-        if (!$actions instanceof ActionSequence) {
-            throw new InvalidArgumentException("2nd parameter, actions should be callback, ActionSequence or array");
+        // Actions may restart the session: then the page of the new session must be restored
+        $previousBaseElement = $this->baseElement === $this->webDriver ? null : $this->baseElement;
+        $previousShadowHost = $this->shadowHost;
+        $this->baseElement = $baseElement;
+        $this->shadowHost = $shadowHost;
+        try {
+            if (is_callable($actions)) {
+                $actions($this);
+            } else {
+                $actions->run($this);
+            }
+        } finally {
+            $this->baseElement = $previousBaseElement ?? $this->webDriver;
+            $this->shadowHost = $previousShadowHost;
         }
-
-        $actions->run($this);
-        $this->setBaseElement();
     }
 
     /**
