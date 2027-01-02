@@ -1044,6 +1044,21 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->performOn('.rememberMe', ['see' => 'Login']);
     }
 
+    public function testPerformOnClick()
+    {
+        $this->module->amOnPage('/');
+        // #area2 contains a link with the exact text "Test", which would be preferred outside of #area1
+        $this->module->performOn('#area1', ['click' => 'Test']);
+        $this->seeInCurrentUrlAfterLoading('/form/file');
+    }
+
+    public function testPerformOnClickWithContext()
+    {
+        $this->shouldFail();
+        $this->module->amOnPage('/');
+        $this->module->performOn('#area1', ['click' => ['Test', '#area2']]);
+    }
+
     public function testSwitchToIframe()
     {
         $this->module->amOnPage('iframe');
