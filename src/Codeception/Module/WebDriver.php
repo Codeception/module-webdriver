@@ -3156,8 +3156,8 @@ class WebDriver extends CodeceptionModule implements
      *
      * ``` php
      * <?php
-     * // <input id="page" value="old">
      * use Facebook\WebDriver\WebDriverKeys;
+     * // <input id="page" value="old">
      * $I->pressKey('#page', 'a'); // => olda
      * $I->pressKey('#page', [WebDriverKeys::CONTROL, 'a'], 'new'); // => new
      * $I->pressKey('#page', [WebDriverKeys::SHIFT, '111'], '1', 'x'); // => old!!!1x
