@@ -1198,9 +1198,9 @@ class WebDriver extends CodeceptionModule implements
 
     public function click($link, $context = null): void
     {
-        $page = $this->webDriver;
+        $page = $this->getBaseElement();
         if ($context) {
-            $page = $this->matchFirstOrFail($this->webDriver, $context);
+            $page = $this->matchFirstOrFail($page, $context);
         }
 
         $el = $this->_findClickable($page, $link);
