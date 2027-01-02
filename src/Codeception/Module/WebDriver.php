@@ -1850,13 +1850,13 @@ class WebDriver extends CodeceptionModule implements
             }
         } else {
             $xpath = Locator::combine(
-                "//input[@type = 'checkbox' or @type = 'radio'][(@id = //label[contains(normalize-space(string(.)), {$locator})]/@for) or @placeholder = {$locator} or @name = {$locator}]",
-                "//label[contains(normalize-space(string(.)), {$locator})]//input[@type = 'radio' or @type = 'checkbox']"
+                ".//input[@type = 'checkbox' or @type = 'radio'][(@id = //label[contains(normalize-space(string(.)), {$locator})]/@for) or @placeholder = {$locator} or @name = {$locator}]",
+                ".//label[contains(normalize-space(string(.)), {$locator})]//input[@type = 'radio' or @type = 'checkbox']"
             );
             if ($byValue) {
                 $xpath = Locator::combine(
                     $xpath,
-                    sprintf("//input[@type = 'checkbox' or @type = 'radio'][@value = %s]", $locator)
+                    sprintf(".//input[@type = 'checkbox' or @type = 'radio'][@value = %s]", $locator)
                 );
             }
         }
@@ -1885,7 +1885,7 @@ class WebDriver extends CodeceptionModule implements
      */
     protected function matchCheckables($selector): array
     {
-        $els = $this->match($this->webDriver, $selector);
+        $els = $this->match($this->getBaseElement(), $selector);
         if ($els === []) {
             throw new ElementNotFound($selector, "Element containing radio by CSS or XPath");
         }
@@ -1895,7 +1895,7 @@ class WebDriver extends CodeceptionModule implements
 
     public function checkOption($option): void
     {
-        $field = $this->findCheckable($this->webDriver, $option);
+        $field = $this->findCheckable($this->getBaseElement(), $option);
         if (!$field) {
             throw new ElementNotFound($option, "Checkbox or Radio by Label or CSS or XPath");
         }

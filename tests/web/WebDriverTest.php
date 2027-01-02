@@ -1059,6 +1059,31 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->performOn('#area1', ['click' => ['Test', '#area2']]);
     }
 
+    public function testPerformOnCheckOption()
+    {
+        $this->module->amOnPage('/form/checkbox_context');
+        $this->module->performOn('.nested', ['checkOption' => 'input[type=checkbox]']);
+        $this->module->seeCheckboxIsChecked('#second');
+        $this->module->dontSeeCheckboxIsChecked('#first');
+    }
+
+    public function testPerformOnCheckOptionByLabel()
+    {
+        $this->module->amOnPage('/form/checkbox_context');
+        // Both checkboxes have the same label
+        $this->module->performOn('.nested', ['checkOption' => 'Remember me']);
+        $this->module->seeCheckboxIsChecked('#second');
+        $this->module->dontSeeCheckboxIsChecked('#first');
+    }
+
+    public function testPerformOnSelectRadioOption()
+    {
+        $this->module->amOnPage('/form/checkbox_context');
+        $this->module->performOn('.nested', ['selectOption' => ['input[type=radio]', 'yes']]);
+        $this->module->seeCheckboxIsChecked('#inner-yes');
+        $this->module->dontSeeCheckboxIsChecked('#outer-yes');
+    }
+
     public function testPerformOnNested()
     {
         $this->module->amOnPage('/');
