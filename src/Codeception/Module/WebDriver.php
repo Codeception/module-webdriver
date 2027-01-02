@@ -163,6 +163,26 @@ use PHPUnit\Framework\SelfDescribing;
  * ```
  * See here for [Firefox capabilities](https://developer.mozilla.org/en-US/docs/Web/WebDriver/Capabilities#List_of_capabilities)
  *
+ * ## Chrome Leaked Password Warning
+ *
+ * When a test submits a form with a password that is known from data breaches (e.g. `123456`),
+ * current Chrome versions show a warning that the password was found in a data breach.
+ * This warning can swallow all further clicks and key presses, so later steps fail without an obvious reason.
+ * This mostly affects tests that share the browser window (`restart: false`, the default).
+ * To disable the warning, set the following Chrome preference:
+ *
+ * ```yaml
+ * modules:
+ *    enabled:
+ *       - WebDriver:
+ *          url: 'http://localhost/'
+ *          browser: chrome
+ *          capabilities:
+ *             goog:chromeOptions:
+ *                prefs:
+ *                   profile.password_manager_leak_detection: false
+ * ```
+ *
  * ## Cloud Testing
  *
  * Cloud Testing services can run your WebDriver tests in the cloud.
