@@ -209,11 +209,12 @@ class form
     function POST()
     {
         data::set('query', $_GET);
-        data::set('form', $_POST);
         data::set('files', $_FILES);
         if (isset($_SERVER['HTTP_X_REQUESTED_WITH'])) {
             data::set('ajax', 'post');
         }
+        // Set last: tests wait for 'form' and expect the request to be fully processed then
+        data::set('form', $_POST);
 
         $notice = 'Thank you!';
         include __DIR__ . '/view/index.php';

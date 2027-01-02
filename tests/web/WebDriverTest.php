@@ -515,7 +515,7 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->amOnPage('/');
         $this->module->seeElement(WebDriverBy::linkText('Test'));
         $this->module->click(WebDriverBy::linkText('Test'));
-        $this->module->seeCurrentUrlEquals('/form/hidden');
+        $this->seeCurrentUrlEqualsAfterLoading('/form/hidden');
     }
 
     public function testSeeVisible()
@@ -547,8 +547,8 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->seeCheckboxIsChecked('#checkbox');
         $this->module->uncheckOption('#checkbox');
         $this->module->click('#submit');
-        ;
-        $this->module->see('0', '#notice');
+        // The click may return before the submitted form's page has loaded
+        $this->module->waitForText('0', 10, '#notice');
     }
 
     public function testCreateCeptScreenshotFail()
@@ -795,7 +795,8 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->amOnPage('/form/example18');
         $this->module->scrollTo('#clickme');
         $this->module->click('Submit');
-        $this->module->see('Welcome to test app!');
+        // The click may return before the submitted form's page has loaded
+        $this->module->waitForText('Welcome to test app!');
     }
 
     /**
@@ -832,7 +833,8 @@ final class WebDriverTest extends TestsForBrowsers
     {
         $this->module->amOnPage('/form/bug3865');
         $this->module->click('222');
-        $this->module->see('Welcome to test app');
+        // The click may return before the next page has loaded
+        $this->module->waitForText('Welcome to test app');
     }
 
     public function testClickHashButton()
@@ -846,6 +848,8 @@ final class WebDriverTest extends TestsForBrowsers
     {
         $this->module->amOnPage('/form/anchor');
         $this->module->click('Hash Form');
+        // The click may return before the submitted form's page has loaded
+        $this->module->waitForJS('return location.hash === "#a";');
         $this->module->seeCurrentUrlEquals('/form/anchor#a');
     }
 
@@ -853,6 +857,8 @@ final class WebDriverTest extends TestsForBrowsers
     {
         $this->module->amOnPage('/form/anchor');
         $this->module->click('Hash Form Title');
+        // The click may return before the submitted form's page has loaded
+        $this->module->waitForJS('return location.hash === "#a";');
         $this->module->seeCurrentUrlEquals('/form/anchor#a');
     }
 
@@ -860,6 +866,8 @@ final class WebDriverTest extends TestsForBrowsers
     {
         $this->module->amOnPage('/form/anchor');
         $this->module->click('Hash Button Form');
+        // The click may return before the submitted form's page has loaded
+        $this->module->waitForJS('return location.hash === "#a";');
         $this->module->seeCurrentUrlEquals('/form/anchor#a');
     }
 
@@ -883,9 +891,10 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->clickWithLeftButton(null, 0, 0);
         $this->module->see('click, offsetX: 58 - offsetY: 158');
 
-        $this->module->moveMouseOver('#element2', 0, 0);
+        // W3C WebDriver measures offsets from the element's center, see https://github.com/Codeception/module-webdriver/issues/38
+        $this->module->moveMouseOver('#element2', 20, 30);
         $this->module->clickWithLeftButton(null, 0, 0);
-        $this->module->see('click, offsetX: 8 - offsetY: 108');
+        $this->module->see('click, offsetX: 78 - offsetY: 188');
     }
 
     /**
@@ -900,16 +909,17 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->see('click, offsetX: 123 - offsetY: 88');
 
         $this->module->clickWithLeftButton('body');
-        $this->module->see('click, offsetX: 600 - offsetY: 384');
+        $this->module->see('click, offsetX: 300 - offsetY: 184');
 
+        // W3C WebDriver measures offsets from the element's center, see https://github.com/Codeception/module-webdriver/issues/38
         $this->module->clickWithLeftButton('body', 50, 75);
-        $this->module->see('click, offsetX: 58 - offsetY: 83');
+        $this->module->see('click, offsetX: 350 - offsetY: 259');
 
         $this->module->clickWithLeftButton('body div');
         $this->module->see('click, offsetX: 58 - offsetY: 58');
 
         $this->module->clickWithLeftButton('#element2', 70, 75);
-        $this->module->see('click, offsetX: 78 - offsetY: 183');
+        $this->module->see('click, offsetX: 128 - offsetY: 233');
     }
 
     /**
@@ -927,16 +937,17 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->see('context, offsetX: 123 - offsetY: 88');
 
         $this->module->clickWithRightButton('body');
-        $this->module->see('context, offsetX: 600 - offsetY: 384');
+        $this->module->see('context, offsetX: 300 - offsetY: 184');
 
+        // W3C WebDriver measures offsets from the element's center, see https://github.com/Codeception/module-webdriver/issues/38
         $this->module->clickWithRightButton('body', 50, 75);
-        $this->module->see('context, offsetX: 58 - offsetY: 83');
+        $this->module->see('context, offsetX: 350 - offsetY: 259');
 
         $this->module->clickWithRightButton('body div');
         $this->module->see('context, offsetX: 58 - offsetY: 58');
 
         $this->module->clickWithRightButton('#element2', 70, 75);
-        $this->module->see('context, offsetX: 78 - offsetY: 183');
+        $this->module->see('context, offsetX: 128 - offsetY: 233');
     }
 
     public function testBrowserTabs()

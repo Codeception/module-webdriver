@@ -31,17 +31,25 @@ env:
       config:
         WebDriver:
           browser: chrome
+          capabilities:
+            "goog:chromeOptions":
+              # Chrome's sandbox can't start in the Selenium container on hosts that restrict user namespaces (e.g. Ubuntu 24.04)
+              args: ["--no-sandbox"]
+              # Chrome's warning about leaked passwords (e.g. after submitting a login form) swallows all further input
+              prefs:
+                profile.password_manager_leak_detection: false
   headless:
     modules:
       config:
         WebDriver:
           browser: chrome
-          window_size: false
           restart: false
           capabilities:
             "goog:chromeOptions":
-              args: ["--headless", "--disable-gpu", "--disable-extensions"]
+              args: ["--headless", "--disable-gpu", "--disable-extensions", "--no-sandbox"]
               binary: "/usr/bin/google-chrome"
+              prefs:
+                profile.password_manager_leak_detection: false
   chromedriver:
     modules:
       config:

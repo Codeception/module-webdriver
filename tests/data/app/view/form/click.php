@@ -1,7 +1,8 @@
 <html>
 <head>
     <style>
-        body { overflow: hidden; height: 752px; }
+        /* Fixed size that fits the viewport: the center of body is at 300/184 */
+        body { overflow: hidden; width: 584px; height: 352px; }
     </style>
 </head>
 <body>

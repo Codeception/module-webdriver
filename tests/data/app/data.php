@@ -6,7 +6,14 @@ class data
 
     public static function get($key)
     {
-        $data = self::load();
+        // The browser may still be submitting the form when a test reads the data, so wait for it briefly
+        for ($attempt = 0; $attempt < 50; $attempt++) {
+            $data = self::load();
+            if (array_key_exists($key, $data)) {
+                break;
+            }
+            usleep(100000);
+        }
         return $data[$key];
     }
 
@@ -41,6 +48,10 @@ class data
 
     protected static function save($data)
     {
-        file_put_contents(__DIR__ . self::$filename, serialize($data));
+        // Write to a temporary file and rename it, so that get() never reads a half-written file
+        $file = __DIR__ . self::$filename;
+        $temporaryFile = $file . '.' . getmypid();
+        file_put_contents($temporaryFile, serialize($data));
+        rename($temporaryFile, $file);
     }
 }
