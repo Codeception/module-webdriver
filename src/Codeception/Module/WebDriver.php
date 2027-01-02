@@ -3165,7 +3165,7 @@ class WebDriver extends CodeceptionModule implements
      * ```
      *
      * @param string|array|WebDriverBy $element
-     * @param string|list<string> ...$chars A single character, or an array with a modifier key. Separate several `$chars` with comma.
+     * @param string|list<string> ...$chars A single character, or an array with a modifier key. To have multiple keys typed in, just pass multiple arguments.
      * @throws ElementNotFound
      */
     public function pressKey($element, ...$chars): void
