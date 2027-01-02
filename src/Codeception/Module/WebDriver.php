@@ -3151,7 +3151,8 @@ class WebDriver extends CodeceptionModule implements
      * Presses the given key on the given element.
      * To specify a character and modifier (e.g. <kbd>Ctrl</kbd>, <kbd>Alt</kbd>, <kbd>Shift</kbd>, <kbd>Meta</kbd>), pass an array for `$char` with
      * the modifier as the first element and the character as the second.
-     * For special keys, use the constants from [Facebook\WebDriver\WebDriverKeys](https://github.com/php-webdriver/php-webdriver/blob/main/lib/WebDriverKeys.php).
+     * For special keys, use the constants from [Facebook\WebDriver\WebDriverKeys](https://github.com/php-webdriver/php-webdriver/blob/main/lib/WebDriverKeys.php),
+     * or one of the aliases from @see self::convertKeyModifier() : `ctrl`, `control`, `alt`, `shift`, `meta`
      *
      * ``` php
      * <?php
