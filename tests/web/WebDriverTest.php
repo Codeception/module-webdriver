@@ -1116,6 +1116,166 @@ final class WebDriverTest extends TestsForBrowsers
         $this->module->see('Document-Relative Link');
     }
 
+    public function testPerformOnShadowRoot()
+    {
+        $this->module->amOnPage('/form/shadow_dom');
+        $this->module->performOnShadowRoot('#widget', function (WebDriver $I) {
+            $I->see('Hello from the shadow DOM');
+            $I->see('Slotted text');
+            $I->dontSee('Light DOM text');
+            $I->seeElement('#shadow-link');
+            $I->seeElement('.greeting');
+            $I->seeElement(['name' => 'shadow_field']);
+            $I->seeElement(WebDriverBy::tagName('button'));
+            // "nav" is valid CSS and XPath: it must not be searched as XPath, which browsers reject in shadow roots
+            $I->dontSeeElement('nav');
+            $I->seeLink('Shadow Link', '/info');
+            // The link with the same text outside of the shadow root isn't counted
+            $I->seeNumberOfElements('a', 1);
+        });
+        $this->module->see('Light DOM text');
+        $this->module->dontSeeElement('#shadow-link');
+    }
+
+    public function testPerformOnShadowRootInteractions()
+    {
+        $this->module->amOnPage('/form/shadow_dom');
+        $this->module->performOnShadowRoot('#widget', function (WebDriver $I) {
+            $I->click('#shadow-button');
+            $I->see('Shadow Button clicked');
+            $I->fillField('#shadow-input', 'by CSS');
+            $I->seeInField('#shadow-input', 'by CSS');
+            $I->fillField('shadow_field', 'by name');
+            $I->seeInField('shadow_field', 'by name');
+            $I->fillField('title', 'not the slot');
+            $I->seeInField('#shadow-title', 'not the slot');
+            $I->fillField("tab\t\"quoted\"", 'escaped');
+            $I->seeInField('#shadow-escaped', 'escaped');
+            $I->checkOption('#shadow-checkbox');
+            $I->seeCheckboxIsChecked('#shadow-checkbox');
+        });
+    }
+
+    public function testPerformOnShadowRootClickLinkByText()
+    {
+        $this->module->amOnPage('/form/shadow_dom');
+        // The link with the same text outside of the shadow root leads to /form/file
+        $this->module->performOnShadowRoot('#widget', ['click' => 'Shadow Link']);
+        $this->seeInCurrentUrlAfterLoading('/info');
+    }
+
+    public function testPerformOnInsideShadowRoot()
+    {
+        $this->module->amOnPage('/form/shadow_dom');
+        $this->module->performOnShadowRoot('#widget', function (WebDriver $I) {
+            // XPath works inside an element of the shadow root: text and labels can be used
+            $I->performOn('#shadow-wrapper', function (WebDriver $I) {
+                $I->click('Shadow Button');
+                $I->see('Shadow Button clicked');
+                $I->fillField('Shadow Field', 'by label');
+                $I->seeInField('Shadow Field', 'by label');
+                $I->checkOption('Shadow Checkbox');
+                $I->seeCheckboxIsChecked('#shadow-checkbox');
+            });
+        });
+    }
+
+    public function testPerformOnNestedShadowRoot()
+    {
+        $this->module->amOnPage('/form/shadow_dom');
+        $this->module->performOnShadowRoot('#widget', function (WebDriver $I) {
+            $I->performOnShadowRoot('nested-widget', [
+                'see' => 'Nested shadow text',
+                'dontSee' => 'Hello from the shadow DOM',
+                'seeElement' => '.nested',
+            ]);
+            // The context of the outer performOnShadowRoot() is restored
+            $I->seeElement('#shadow-link');
+        });
+    }
+
+    public function testPerformOnClosedShadowRoot()
+    {
+        $this->module->amOnPage('/form/shadow_dom');
+        $this->module->performOnShadowRoot('#closed-widget', [
+            'seeElement' => 'span',
+            'see' => ['Closed shadow text', 'span'],
+        ]);
+    }
+
+    public function testPerformOnClosedShadowRootRequiresSelectorForText()
+    {
+        // Without a selector, dontSee() would pass even though the text is there
+        $this->expectException(\Codeception\Exception\ModuleException::class);
+        $this->expectExceptionMessage('The text of a closed shadow root is unknown');
+        $this->module->amOnPage('/form/shadow_dom');
+        $this->module->performOnShadowRoot('#closed-widget', ['dontSee' => 'Closed shadow text']);
+    }
+
+    public function testPerformOnShadowRootFindsButtonByTextOnlyInsideAnElement()
+    {
+        $this->shouldFail();
+        $this->module->amOnPage('/form/shadow_dom');
+        $this->module->performOnShadowRoot('#widget', ['click' => 'Shadow Button']);
+    }
+
+    public function testPerformOnShadowRootRejectsXPath()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('XPath is not supported inside a shadow root: //a');
+        $this->module->amOnPage('/form/shadow_dom');
+        $this->module->performOnShadowRoot('#widget', ['seeElement' => '//a']);
+    }
+
+    public function testPerformOnShadowRootWithoutShadowRoot()
+    {
+        $this->expectException(\Facebook\WebDriver\Exception\TimeoutException::class);
+        $this->expectExceptionMessage("Element '#light-text' with a shadow root was not found within 1 seconds");
+        $this->module->amOnPage('/form/shadow_dom');
+        $this->module->performOnShadowRoot('#light-text', ['see' => 'Light DOM text'], 1);
+    }
+
+    public function testPerformOnLateShadowRoot()
+    {
+        $this->module->amOnPage('/form/shadow_dom');
+        // The shadow root is attached one second after the page was loaded
+        $this->module->performOnShadowRoot('#late-widget', ['see' => 'Late shadow text']);
+    }
+
+    public function testPerformOnShadowRootByValue()
+    {
+        $this->module->amOnPage('/form/shadow_dom');
+        $this->module->performOnShadowRoot('#widget', function (WebDriver $I) {
+            $I->selectOption('input[name=shadow_radio]', 'no');
+            $I->seeOptionIsSelected('input[name=shadow_radio]', 'no');
+            $I->dontSeeCheckboxIsChecked('#shadow-radio-yes');
+            $I->appendField('#shadow-checkbox', 'agree');
+            $I->seeCheckboxIsChecked('#shadow-checkbox');
+            $I->appendField('#shadow-tag-checkbox', 'button');
+            $I->seeCheckboxIsChecked('#shadow-tag-checkbox');
+            $I->dontSee('Shadow Button clicked');
+        });
+    }
+
+    public function testPerformOnShadowRootCheckOptionByName()
+    {
+        $this->module->amOnPage('/form/shadow_dom');
+        $this->module->performOnShadowRoot('#widget', function (WebDriver $I) {
+            $I->checkOption('shadow_checkbox');
+            $I->seeCheckboxIsChecked('#shadow-checkbox');
+            $I->uncheckOption('shadow_checkbox');
+            $I->dontSeeCheckboxIsChecked('#shadow-checkbox');
+        });
+    }
+
+    public function testPerformOnShadowRootClickMissingNumber()
+    {
+        // "2" is valid XPath but no CSS: this must fail with "not found", not with an XPath error
+        $this->shouldFail();
+        $this->module->amOnPage('/form/shadow_dom');
+        $this->module->performOnShadowRoot('#widget', ['click' => '2']);
+    }
+
     public function testSwitchToIframe()
     {
         $this->module->amOnPage('iframe');
