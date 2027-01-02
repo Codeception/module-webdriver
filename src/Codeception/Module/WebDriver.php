@@ -285,7 +285,7 @@ use PHPUnit\Framework\SelfDescribing;
  * * `wait` (default: 0 seconds) - Whenever element is required and is not on page, wait for n seconds to find it before fail.
  * * `capabilities` - Sets Selenium [desired capabilities](https://github.com/SeleniumHQ/selenium/wiki/DesiredCapabilities). Should be a key-value array.
  * * `connection_timeout` - timeout for opening a connection to remote selenium server (30 seconds by default).
- * * `request_timeout` - timeout for a request to return something from remote selenium server (30 seconds by default).
+ * * `request_timeout` - timeout for a request to return something from remote selenium server (180 seconds by default). Set to `0` to wait indefinitely.
  * * `pageload_timeout` - amount of time to wait for a page load to complete before throwing an error (default 0 seconds).
  * * `http_proxy` - sets http proxy server url for testing a remote server.
  * * `http_proxy_port` - sets http proxy server port
@@ -507,8 +507,8 @@ class WebDriver extends CodeceptionModule implements
             $this->capabilities[WebDriverCapabilityType::PROXY] = $proxy;
         }
 
-        $this->connectionTimeoutInMs = $this->config['connection_timeout'] * 1000;
-        $this->requestTimeoutInMs = $this->config['request_timeout'] * 1000;
+        $this->connectionTimeoutInMs = $this->config['connection_timeout'] === null ? null : $this->config['connection_timeout'] * 1000;
+        $this->requestTimeoutInMs = $this->config['request_timeout'] === null ? null : $this->config['request_timeout'] * 1000;
         $this->webdriverProxy = $this->config['webdriver_proxy'];
         $this->webdriverProxyPort = $this->config['webdriver_proxy_port'];
         $this->loadFirefoxProfile();
